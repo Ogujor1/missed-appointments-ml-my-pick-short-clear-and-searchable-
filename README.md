@@ -20,7 +20,31 @@ This project builds a model that predicts each patient's risk of missing their a
 8. **Call list.** The model ranks new patients by risk of missing, including a patient with missing data.
 
 
-**Selected model:** [model name], with a test-set ROC-AUC of [xx] and recall of [xx].
+These are good results. On the test set of 144 patients, logistic regression catches about 56% of the patients who miss (roughly 25 of 45), against 0% for the baseline. About 69% of the patients it flags really do miss, and its ROC-AUC of 0.87 is strong ranking ability.
+
+## Results
+
+**Cross-validation comparison (5-fold, training set):**
+
+| Model | Accuracy | Recall | ROC-AUC | ROC-AUC std |
+|---|---|---|---|---|
+| **Logistic regression** | **0.788** | **0.567** | **0.858** | 0.017 |
+| KNN | 0.764 | 0.488 | 0.761 | 0.043 |
+| Decision tree (depth 5) | 0.745 | 0.506 | 0.718 | 0.027 |
+
+Logistic regression scored highest on every metric and was the most stable across folds (lowest standard deviation), so it was selected.
+
+**Final test set (144 patients, never seen during training):**
+
+| Metric | Baseline (always "attend") | Logistic regression |
+|---|---|---|
+| Accuracy | 0.688 | 0.785 |
+| Recall (missed appointments caught) | 0.000 | 0.556 |
+| Precision | 0.000 | 0.694 |
+| ROC-AUC | 0.500 | 0.872 |
+
+The model catches about 56% of missed appointments, and about 69% of the patients it flags do miss. The baseline catches none. The test score (ROC-AUC 0.872) is close to the cross-validation score (0.858), which suggests the model is not overfitting.
+```
 
 ## Key takeaways
 - When most patients attend, accuracy is misleading. Recall and ROC-AUC show whether the model finds the patients who miss.
