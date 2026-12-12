@@ -19,13 +19,6 @@ This project builds a model that predicts each patient's risk of missing their a
 7. **Final test.** The best model is fitted on the full training set and scored once on the held-out test set.
 8. **Call list.** The model ranks new patients by risk of missing, including a patient with missing data.
 
-## Results
-| Model | Accuracy | Recall | ROC-AUC |
-|---|---|---|---|
-| Baseline (always "attend") | [xx] | 0.00 | 0.50 |
-| KNN | [xx] | [xx] | [xx] |
-| Logistic regression | [xx] | [xx] | [xx] |
-| Decision tree (depth 5) | [xx] | [xx] | [xx] |
 
 **Selected model:** [model name], with a test-set ROC-AUC of [xx] and recall of [xx].
 
