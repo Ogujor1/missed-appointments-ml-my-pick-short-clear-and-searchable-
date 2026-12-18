@@ -1,84 +1,278 @@
 # Predicting Missed Hospital Appointments
 
-**A scikit-learn project: pipelines, cross-validation and a prioritised patient call list**
+**From Notebook to Live API: A scikit-learn project with FastAPI, Docker and drift monitoring.**
 
-## The problem
-Missed appointments waste clinic time and delay care. A clinic can only phone a limited number of patients each day, so the question is: **who should be called first?**
+## Project Overview
 
-This project builds a model that predicts each patient's risk of missing their appointment and ranks patients from highest to lowest risk.
+Missed appointments waste clinic time and can delay patient care. A clinic has limited time and resources to contact patients, so an important question is:
 
-> **Note:** The dataset is synthetic. I created it for this project, so it is not real patient data. The results demonstrate the method, not real-world performance.
+**Who should the clinic call first?**
 
-## Approach
-1. **Hold out a test set.** An 80/20 stratified split keeps the final evaluation honest.
-2. **Set a baseline.** A model that predicts "everyone will attend" scores well on accuracy but catches no missed appointments.
-3. **Test reliability.** The same model is scored on five different splits to show how much one split can mislead.
-4. **Cross-validate.** 5-fold stratified cross-validation gives a mean score and a standard deviation.
-5. **Build a pipeline.** Imputation (median for numbers, most frequent for categories), scaling and one-hot encoding all happen inside the pipeline, which prevents data leakage.
-6. **Compare models.** KNN, logistic regression and a depth-limited decision tree are compared on accuracy, recall and ROC-AUC.
-7. **Final test.** The best model is fitted on the full training set and scored once on the held-out test set.
-8. **Call list.** The model ranks new patients by risk of missing, including a patient with missing data.
+This project develops a machine-learning model that predicts the probability of a patient missing an appointment and ranks patients by risk.
 
+The project takes the model beyond a Jupyter Notebook by making it accessible through a REST API built with FastAPI, testing the API with pytest, packaging it with Docker, and adding a basic data-drift monitoring script.
 
-These are good results. On the test set of 144 patients, logistic regression catches about 56% of the patients who miss (roughly 25 of 45), against 0% for the baseline. About 69% of the patients it flags really do miss, and its ROC-AUC of 0.87 is strong ranking ability.
+> **Important:** The dataset is synthetic. It was created for this project and contains no real patient records. The results demonstrate the technical approach, not real-world clinical performance.
 
-## Results
+## Project Workflow
 
-**Cross-validation comparison (5-fold, training set):**
+The project follows this workflow:
 
-| Model | Accuracy | Recall | ROC-AUC | ROC-AUC std |
-|---|---|---|---|---|
-| **Logistic regression** | **0.788** | **0.567** | **0.858** | 0.017 |
-| KNN | 0.764 | 0.488 | 0.761 | 0.043 |
-| Decision tree (depth 5) | 0.745 | 0.506 | 0.718 | 0.027 |
+1. **Data analysis and preparation:** Explore the dataset, understand the features and prepare the data.
+2. **Model development:** Compare machine-learning models using appropriate evaluation metrics.
+3. **Pipeline development:** Build preprocessing and modelling into a single scikit-learn pipeline.
+4. **Model evaluation:** Use stratified train/test splitting and cross-validation to evaluate performance.
+5. **Model persistence:** Save the trained model so it can be reused without retraining every time.
+6. **API development:** Build a FastAPI application that accepts patient information and returns a missed-appointment risk prediction.
+7. **API testing:** Use pytest to test the API endpoints and expected behaviour.
+8. **Containerisation:** Package the API and its dependencies into a Docker image.
+9. **Drift monitoring:** Compare incoming data with training-data statistics to identify changes in numerical feature distributions.
 
-Logistic regression scored highest on every metric and was the most stable across folds (lowest standard deviation), so it was selected.
+## Machine Learning Approach
 
-**Final test set (144 patients, never seen during training):**
+The original notebook covers:
 
-| Metric | Baseline (always "attend") | Logistic regression |
+- An 80/20 stratified train/test split.
+- A baseline model that predicts every patient will attend.
+- Repeated train/test splits to examine variation in model performance.
+- Five-fold stratified cross-validation.
+- A preprocessing pipeline using median imputation, most-frequent categorical imputation, scaling and one-hot encoding.
+- Comparison of K-Nearest Neighbours (KNN), Logistic Regression and a depth-limited Decision Tree.
+- Evaluation using accuracy, recall and ROC-AUC.
+- A prioritised patient call list based on predicted risk.
+
+Keeping preprocessing inside the pipeline helps prevent data leakage during cross-validation.
+
+## Model Results
+
+The final trained model achieved the following performance on the held-out test set:
+
+| Metric | Result |
+|---|---:|
+| ROC-AUC | 0.872 |
+| Recall | 0.556 |
+| Training records | 576 |
+
+**Selected model performance:** The model achieved a test-set ROC-AUC of **0.872** and recall of **0.556**.
+
+The ROC-AUC indicates good discrimination between patients who miss appointments and those who attend. The recall indicates that the model identifies approximately 55.6% of actual missed appointments at the selected classification threshold.
+
+These results are based on synthetic data and should not be interpreted as evidence of real-world clinical performance.
+
+## FastAPI Application
+
+The trained model is exposed through a REST API built with FastAPI.
+
+The API loads the saved model when the application starts and accepts patient information in JSON format.
+
+### Available Endpoints
+
+| Endpoint | Method | Purpose |
 |---|---|---|
-| Accuracy | 0.688 | 0.785 |
-| Recall (missed appointments caught) | 0.000 | 0.556 |
-| Precision | 0.000 | 0.694 |
-| ROC-AUC | 0.500 | 0.872 |
+| `/health` | GET | Checks API status and returns model metrics. |
+| `/predict` | POST | Predicts missed-appointment risk for one patient. |
+| `/predict-batch` | POST | Predicts risk for multiple patients in one request. |
+| `/docs` | GET | Opens the interactive Swagger API documentation. |
 
-The model catches about 56% of missed appointments, and about 69% of the patients it flags do miss. The baseline catches none. The test score (ROC-AUC 0.872) is close to the cross-validation score (0.858), which suggests the model is not overfitting.
+### Example Prediction Request
+
+```json
+{
+  "age": 40,
+  "sex": "F",
+  "ward": "Outpatients",
+  "transport": "Walk",
+  "distance_km": 8.5,
+  "monthly_income": 200,
+  "days_waited": 30,
+  "prev_missed": 2,
+  "has_phone": "Yes",
+  "sms_reminder": "No"
+}
 ```
 
-## Key takeaways
-- When most patients attend, accuracy is misleading. Recall and ROC-AUC show whether the model finds the patients who miss.
-- Keeping preprocessing inside the pipeline stops information leaking between cross-validation folds.
-- Scaling numeric features matters for distance-based models like KNN.
+### Example Response
 
-## Tech stack
-Python · pandas · NumPy · scikit-learn · Matplotlib · Jupyter
-
-## Repository structure
+```json
+{
+  "probability_missed": 0.885,
+  "risk": "high"
+}
 ```
-├── missed_appointments.ipynb   # full analysis with outputs
-├── visits.csv                  # synthetic dataset
-├── requirements.txt
+
+The API returns a probability and a risk category:
+
+- **Low:** Probability below 0.35.
+- **Medium:** Probability from 0.35 to below 0.60.
+- **High:** Probability of 0.60 or above.
+
+These thresholds are illustrative application rules, not clinically validated decision thresholds.
+
+## Automated API Testing
+
+The API is tested with pytest.
+
+The tests cover API functionality and expected responses, helping verify that the application behaves as intended.
+
+Run the tests with:
+
+```bash
+python -m pytest -q
+```
+
+## Docker Containerisation
+
+The application is packaged into a Docker image so it can run in a consistent environment without relying on the local development setup.
+
+### Build the Docker Image
+
+```bash
+docker build -t missed-api .
+```
+
+### Run the Container
+
+```bash
+docker run -p 8000:8000 missed-api
+```
+
+Once the container is running, open:
+
+http://127.0.0.1:8000/docs
+
+The interactive API documentation allows users to test the endpoints.
+
+## Data Drift Monitoring
+
+The project includes a basic drift-checking script that compares incoming numerical feature distributions against statistics calculated from the training data.
+
+Run it with:
+
+```bash
+python drift_check.py visits.csv
+```
+
+The script checks:
+
+- Age
+- Distance travelled
+- Monthly income
+- Days waited
+- Previous missed appointments
+
+It calculates the difference between the new-data mean and the training-data mean, relative to the training-data standard deviation.
+
+A feature is flagged as `DRIFT` when its calculated shift exceeds the configured threshold of 0.5.
+
+> **Note:** This is a simple feature-distribution monitoring check. It does not establish that model accuracy has declined or that predictions are no longer reliable.
+
+## Repository Structure
+
+```text
+Fisher Analysis/
+│
+├── analysis.ipynb          # Original machine-learning analysis
+├── visits.csv              # Synthetic appointment dataset
+├── train.py                # Model training and evaluation
+├── model.joblib            # Saved trained model
+├── metrics.json            # Model evaluation metrics
+├── train_stats.json        # Training-data statistics for drift checks
+├── main.py                 # FastAPI application
+├── test_api.py             # Automated API tests
+├── drift_check.py          # Data drift monitoring
+├── requirements.txt        # Notebook and modelling dependencies
+├── requirements-api.txt    # API dependencies
+├── Dockerfile              # Docker image instructions
+├── .dockerignore           # Files excluded from Docker build
 └── README.md
 ```
 
-## Run it yourself
+The `.venv` virtual environment and Python cache files are not included in the repository.
+
+## Run the Project Locally
+
+### 1. Clone the Repository
+
 ```bash
-git clone https://github.com/Ogujor1/missed-appointments-ml
+git clone https://github.com/Ogujor1/missed-appointments-ml-my-pick-short-clear-and-searchable-.git
 cd missed-appointments-ml
-pip install -r requirements.txt
-jupyter notebook missed_appointments.ipynb
 ```
 
-## Limitations and ethics
-- The data is synthetic, so the model has not been validated on real clinic records.
-- Features such as age, ward and income should be checked for unfair outcomes before real use.
-- Predictions should help staff decide who to contact first. They should never be used to deny care.
+### 2. Install the API Dependencies
 
-## Next steps
-- Hyperparameter tuning with `GridSearchCV`
-- Tuning the decision threshold to match daily call capacity
-- Explaining predictions with feature importance
+```bash
+pip install -r requirements-api.txt
+```
+
+### 3. Train the Model
+
+```bash
+python train.py
+```
+
+This generates the saved model, evaluation metrics and training statistics.
+
+### 4. Start the API
+
+```bash
+uvicorn main:app --port 8000
+```
+
+### 5. Open the API Documentation
+
+Visit:
+
+http://127.0.0.1:8000/docs
+
+### 6. Run the Tests
+
+```bash
+python -m pytest -q
+```
+
+### 7. Run the Drift Check
+
+```bash
+python drift_check.py visits.csv
+```
+
+## Limitations and Ethics
+
+- The dataset is synthetic and does not represent actual hospital records.
+- The model has not been validated using real-world clinical data.
+- Features such as age, ward and income should be assessed for potential bias before any real-world application.
+- Predictions should support staff in prioritising patient contact, not replace professional judgement.
+- No patient should be denied care based on a model prediction.
+- The API is an educational prototype and has not been deployed or validated for clinical use.
+
+## Key Takeaways
+
+- Accuracy can be misleading when most patients attend their appointments. Recall and ROC-AUC provide additional insight into how well a model identifies missed appointments.
+- Keeping preprocessing inside a pipeline helps prevent data leakage during cross-validation.
+- Scaling numerical features is important for distance-based models such as KNN.
+- A trained machine-learning model can be saved and reused in an application.
+- FastAPI makes a model accessible through HTTP endpoints.
+- Pytest helps verify API behaviour.
+- Docker packages an application and its dependencies into a portable container.
+- Basic drift monitoring can help identify changes in incoming data distributions.
+
+## Future Improvements
+
+- Hyperparameter tuning with `GridSearchCV`.
+- Decision-threshold optimisation based on daily call capacity.
+- Model explainability and feature importance.
+- Monitoring actual model performance when labelled new data becomes available.
+- Deployment to a cloud hosting platform.
+- Integration with a hospital appointment-management system, subject to appropriate validation and safeguards.
+
+## Tech Stack
+
+Python · pandas · NumPy · scikit-learn · Matplotlib · Jupyter Notebook · FastAPI · Pydantic · pytest · Docker
 
 ## Author
-**Michael Ogujor** · https://www.linkedin.com/in/michael-ogujor/
+
+**Michael Ogujor**
+
+LinkedIn:(https://www.linkedin.com/in/michael-ogujor/)
+
+GitHub: https://github.com/Ogujor1
